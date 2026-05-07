@@ -1,0 +1,24 @@
+{
+  "agent_type": "supervisor_agent",
+  "subagents": [
+    "genie_sales_space",
+    "policy_knowledge_assistant",
+    "ticket_creation_mcp_tool"
+  ],
+  "available_evidence": [
+    "mlflow_traces",
+    "sme_feedback"
+  ],
+  "known_failures": [
+    "wrong_subagent",
+    "unnecessary_tool_call",
+    "expensive_multi_hop_trace"
+  ],
+  "expected_eval_dimensions": [
+    "routing_quality",
+    "delegation_payload",
+    "synthesis_quality",
+    "tool_correctness",
+    "latency_cost"
+  ]
+}

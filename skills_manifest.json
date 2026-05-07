@@ -1,0 +1,543 @@
+{
+  "composes_with_registry": [
+    "mlflow:tracing",
+    "mlflow:genai-evaluate",
+    "mlflow:scorers",
+    "mlflow:registry",
+    "databricks:agents-deploy",
+    "databricks:vector-search",
+    "databricks:genie",
+    "databricks:asset-bundles",
+    "databricks:lakehouse-monitoring",
+    "databricks:inference-tables",
+    "databricks:review-app",
+    "databricks:unity-catalog",
+    "databricks:model-serving"
+  ],
+  "skills": [
+    {
+      "name": "analyzing-conversation-failures",
+      "path": ".assistant/skills/analyzing-conversation-failures",
+      "description": "Runs error analysis on multi-turn Databricks agent sessions: samples MLflow conversations with ≥3 turns, renders each turn, marks the anchor turn where failure originated, and writes labels to a UC Delta table. Use when single turns pass but longer sessions degrade, or after memory/handoff changes. Do NOT use when traces are single-turn (use `analyzing-trace-failures`), the surface is unknown, or `session_id` is missing.",
+      "tier": "lifecycle",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "databricks:review-app",
+        "databricks:inference-tables",
+        "databricks:unity-catalog"
+      ],
+      "databricks_artifacts": [
+        "mlflow.search_traces",
+        "mlflow.entities.Trace",
+        "<catalog>.<schema>.labeled_conversations_v<n>"
+      ],
+      "next_skills": [
+        "writing-mlflow-judges",
+        "setting-up-production-monitoring",
+        "evaluating-supervisor-agent",
+        "evaluating-tool-calling"
+      ]
+    },
+    {
+      "name": "analyzing-trace-failures",
+      "path": ".assistant/skills/analyzing-trace-failures",
+      "description": "Runs trace-grounded error analysis on a Databricks AI agent: samples MLflow traces, open-codes failures, axial-codes them into a small taxonomy, and writes labels to a UC Delta table the next skills consume. Use when the surface is known but failure modes are not yet named, after a model or prompt change, or before judges or release gates are written. Do NOT use when failure modes are already labeled, the surface is unknown, or no traces and no synthesis path exist.",
+      "tier": "lifecycle",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "databricks:review-app",
+        "databricks:inference-tables",
+        "databricks:unity-catalog"
+      ],
+      "databricks_artifacts": [
+        "mlflow.search_traces",
+        "mlflow.entities.Trace",
+        "<catalog>.<schema>.labeled_traces_v<n>"
+      ],
+      "next_skills": [
+        "writing-mlflow-judges",
+        "synthesizing-agent-eval-data",
+        "curating-traces-into-datasets",
+        "calibrating-judges-with-human-feedback"
+      ]
+    },
+    {
+      "name": "auditing-mcp-tooling",
+      "path": ".assistant/skills/auditing-mcp-tooling",
+      "description": "Audits governance and interface quality of MCP servers wired into a Databricks agent — tool-surface inventory, schemas, OAuth scope minimality, timeouts, retries, unreachable-server fallback, MLflow span coverage, UC registration — writing findings to `<catalog>.<schema>.mcp_audit_v<n>`. Use when the question is governance or interface fitness of MCP dependencies. Do NOT use when the question is runtime tool-call accuracy (selection, parameters, grounding) — route to `evaluating-tool-calling`.",
+      "tier": "subsystem",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:scorers",
+        "databricks:agents-deploy",
+        "databricks:unity-catalog",
+        "databricks:model-serving",
+        "databricks:asset-bundles"
+      ],
+      "databricks_artifacts": [
+        "mlflow.search_traces",
+        "<catalog>.<schema>.mcp_audit_v<n>",
+        "WorkspaceClient.serving_endpoints"
+      ],
+      "next_skills": [
+        "evaluating-tool-calling",
+        "auditing-uc-function-tools",
+        "setting-up-production-monitoring"
+      ]
+    },
+    {
+      "name": "auditing-uc-function-tools",
+      "path": ".assistant/skills/auditing-uc-function-tools",
+      "description": "Audits governance and surface fit of Unity Catalog function tools bound to a Databricks agent: inventory via `information_schema.routines`, schema quality, EXECUTE grants, span traceability, UC-vs-MCP-vs-custom fit. Writes `<catalog>.<schema>.uc_function_audit_v<n>`. Use when an agent binds UC functions and needs a governance + fit review. Do NOT use when auditing runtime call correctness, when the surface is dynamic/stateful/external, or when no UC functions are bound.",
+      "tier": "subsystem",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "databricks:unity-catalog",
+        "databricks:agents-deploy",
+        "databricks:model-serving",
+        "databricks:inference-tables"
+      ],
+      "databricks_artifacts": [
+        "system.information_schema.routines",
+        "uc-function-fqn",
+        "mlflow.models.set_signature",
+        "ai-gateway-permissions",
+        "<catalog>.<schema>.uc_function_audit_v<n>"
+      ],
+      "next_skills": [
+        "evaluating-tool-calling",
+        "auditing-mcp-tooling",
+        "setting-up-production-monitoring"
+      ]
+    },
+    {
+      "name": "calibrating-judges-with-human-feedback",
+      "path": ".assistant/skills/calibrating-judges-with-human-feedback",
+      "description": "Calibrates an MLflow judge against Review App SME labels, reports TPR/TNR on a held-out test split, applies the Rogan-Gladen bias correction, and logs alignment metrics to the MLflow run. Use when a judge from `writing-mlflow-judges` exists and ≥50 Pass + ≥50 Fail SME labels sit in the test split. Do NOT use when the scorer is code-based, when no judge has been written, or when fewer than 50 labels per class are available.",
+      "tier": "lifecycle",
+      "composes_with": [
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "mlflow:tracing",
+        "databricks:review-app",
+        "databricks:unity-catalog",
+        "databricks:agents-deploy"
+      ],
+      "databricks_artifacts": [
+        "mlflow.genai.evaluate",
+        "mlflow.entities.Feedback",
+        "mlflow.log_metrics"
+      ],
+      "next_skills": [
+        "defining-release-gates",
+        "setting-up-production-monitoring",
+        "writing-mlflow-judges"
+      ]
+    },
+    {
+      "name": "curating-traces-into-datasets",
+      "path": ".assistant/skills/curating-traces-into-datasets",
+      "description": "Turns MLflow traces, Review App assessments, and Inference Table failures into governed UC Delta eval datasets versioned `<catalog>.<schema>.eval_dataset_v<n>` with explicit splits, slices, and lineage. Use when labeled traces exist and `mlflow.genai.evaluate` needs a durable governed input. Do NOT use when no traces or labels exist (run `analyzing-trace-failures` or `synthesizing-agent-eval-data` first), or for ad-hoc one-shot scoring.",
+      "tier": "lifecycle",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "mlflow:registry",
+        "databricks:review-app",
+        "databricks:inference-tables",
+        "databricks:unity-catalog"
+      ],
+      "databricks_artifacts": [
+        "mlflow.search_traces",
+        "mlflow.entities.Assessment",
+        "<catalog>.<schema>.eval_dataset_v<n>"
+      ],
+      "next_skills": [
+        "writing-mlflow-judges",
+        "calibrating-judges-with-human-feedback",
+        "defining-release-gates",
+        "setting-up-production-monitoring"
+      ]
+    },
+    {
+      "name": "databricks-eval-audit",
+      "path": ".assistant/skills/databricks-eval-audit",
+      "description": "Audits a Databricks AI agent eval pipeline across MLflow tracing, scorers, judge calibration, Review App, eval datasets, monitoring, and release gates, detects the agent surface, and routes to specialist skills. Use when inheriting an eval system, the surface or failure mode is unclear, starting from no infrastructure, or preparing a release. Do NOT use when the surface and failure mode are already classified and one specialist applies — invoke that specialist directly.",
+      "tier": "meta",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "databricks:agents-deploy",
+        "databricks:review-app",
+        "databricks:inference-tables",
+        "databricks:lakehouse-monitoring"
+      ],
+      "databricks_artifacts": [
+        "mlflow.search_traces",
+        "mlflow.genai.evaluate",
+        "mlflow.genai.scorer"
+      ],
+      "next_skills": [
+        "analyzing-trace-failures",
+        "debugging-rag-retrieval",
+        "writing-mlflow-judges",
+        "calibrating-judges-with-human-feedback",
+        "synthesizing-agent-eval-data",
+        "setting-up-production-monitoring",
+        "evaluating-supervisor-agent",
+        "evaluating-genie-spaces",
+        "defining-release-gates"
+      ]
+    },
+    {
+      "name": "debugging-rag-retrieval",
+      "path": ".assistant/skills/debugging-rag-retrieval",
+      "description": "Decomposes a wrong Databricks RAG answer into one of four root-cause classes — retrieval, context sufficiency, synthesis/grounding, abstention — via four `mlflow.genai.scorer` Feedbacks read from RETRIEVER and CHAT_MODEL spans, then routes to the fix-side skill. Use when an answer is wrong and the broken stage is unclear. Do NOT use when retrieval is already known good, when the surface is unknown, or when no traces have RETRIEVER spans.",
+      "tier": "subsystem",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "databricks:vector-search",
+        "databricks:agents-deploy",
+        "databricks:unity-catalog"
+      ],
+      "databricks_artifacts": [
+        "mlflow.search_traces",
+        "mlflow.genai.scorer",
+        "mlflow.entities.Feedback",
+        "<catalog>.<schema>.rag_eval_v<n>"
+      ],
+      "next_skills": [
+        "evaluating-vector-search-quality",
+        "writing-mlflow-judges",
+        "analyzing-trace-failures",
+        "evaluating-document-intelligence"
+      ]
+    },
+    {
+      "name": "defining-release-gates",
+      "path": ".assistant/skills/defining-release-gates",
+      "description": "Defines a Champion-vs-Candidate release gate as a Databricks Asset Bundle job that compares two `mlflow.genai.evaluate` runs and blocks the model registry alias swap on threshold failure. Use when promoting a Candidate version behind a `Champion` alias and calibrated scorers, slice metrics, and latency/cost baselines exist. Do NOT use when scorers are uncalibrated, no slice list exists, or no Champion baseline run is available.",
+      "tier": "lifecycle",
+      "composes_with": [
+        "mlflow:genai-evaluate",
+        "mlflow:registry",
+        "databricks:asset-bundles",
+        "databricks:lakehouse-monitoring",
+        "databricks:inference-tables",
+        "databricks:model-serving"
+      ],
+      "databricks_artifacts": [
+        "mlflow.genai.evaluate",
+        "mlflow.search_runs",
+        "mlflow.set_registered_model_alias",
+        "databricks-asset-bundle-job",
+        "lakehouse-monitor-on-inference-table"
+      ],
+      "next_skills": [
+        "setting-up-production-monitoring",
+        "calibrating-judges-with-human-feedback",
+        "evaluating-latency-cost"
+      ]
+    },
+    {
+      "name": "evaluating-custom-agents",
+      "path": ".assistant/skills/evaluating-custom-agents",
+      "description": "Evaluates Databricks custom agents — `ResponsesAgent`, framework-wrapped (LangChain, LlamaIndex, AutoGen), and bespoke `pyfunc`. Verifies trace contract, runs `mlflow.genai.evaluate` on the deployed endpoint, classifies failures, and routes to lifecycle skills. Use when the surface is a custom agent and the failure class is not yet pinned. Do NOT use when the agent is Knowledge Assistant, Genie, Supervisor, or Document Intelligence — invoke that surface skill instead.",
+      "tier": "surface",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "mlflow:registry",
+        "databricks:agents-deploy",
+        "databricks:model-serving",
+        "databricks:unity-catalog",
+        "databricks:inference-tables"
+      ],
+      "databricks_artifacts": [
+        "mlflow.pyfunc.log_model",
+        "mlflow.langchain.log_model",
+        "databricks.agents.deploy",
+        "mlflow.start_span",
+        "mlflow.genai.evaluate",
+        "mlflow.genai.scorer"
+      ],
+      "next_skills": [
+        "analyzing-trace-failures",
+        "evaluating-tool-calling",
+        "writing-mlflow-judges",
+        "defining-release-gates"
+      ]
+    },
+    {
+      "name": "evaluating-document-intelligence",
+      "path": ".assistant/skills/evaluating-document-intelligence",
+      "description": "Evaluates Databricks Document Intelligence / IDP pipelines on parse fidelity, field extraction, table extraction, classification, and downstream agent usefulness of extracted JSON. Use when the surface is `parse_document` spans or document-to-JSON workflows. Do NOT use when the workflow is plain-text RAG (route to `debugging-rag-retrieval`) or when parse is fine and only downstream answer quality is at issue (route to `evaluating-knowledge-assistant`).",
+      "tier": "surface",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "databricks:agents-deploy",
+        "databricks:unity-catalog",
+        "databricks:review-app"
+      ],
+      "databricks_artifacts": [
+        "mlflow.genai.evaluate",
+        "mlflow.genai.scorer",
+        "mlflow.entities.Feedback",
+        "parse_document"
+      ],
+      "next_skills": [
+        "writing-mlflow-judges",
+        "curating-traces-into-datasets",
+        "debugging-rag-retrieval",
+        "defining-release-gates"
+      ]
+    },
+    {
+      "name": "evaluating-genie-spaces",
+      "path": ".assistant/skills/evaluating-genie-spaces",
+      "description": "Evaluates a Databricks Genie space on SQL semantic correctness, table appropriateness, time-window, aggregation, follow-up, and refusal by bootstrapping an eval set from the certified-questions panel and registering Genie-aware `mlflow.genai.scorer` callables. Use when the agent emits a `genie_query` span and certified questions has ≥10 rows. Do NOT use when the question is generic SQL evaluation outside the Genie semantic model — defer to upstream Databricks SQL skills.",
+      "tier": "surface",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "databricks:genie",
+        "databricks:unity-catalog",
+        "databricks:agents-deploy"
+      ],
+      "databricks_artifacts": [
+        "mlflow.genai.scorer",
+        "mlflow.genai.evaluate",
+        "mlflow.entities.Feedback",
+        "<catalog>.<schema>.genie_certified_v<n>",
+        "<catalog>.<schema>.genie_eval_v<n>"
+      ],
+      "next_skills": [
+        "writing-mlflow-judges",
+        "analyzing-trace-failures",
+        "analyzing-conversation-failures",
+        "defining-release-gates"
+      ]
+    },
+    {
+      "name": "evaluating-knowledge-assistant",
+      "path": ".assistant/skills/evaluating-knowledge-assistant",
+      "description": "Evaluates a Databricks Knowledge Assistant endpoint (managed RAG over enterprise docs) and emits four scorers — `citation_support`, `citation_completeness`, `correctly_abstained_when_oos`, `staleness_floor` — plus a sliced `mlflow.genai.evaluate` run on a labeled UC dataset. Use when the endpoint is a Knowledge Assistant deployed via `databricks.agents`. Do NOT use when the agent is a custom RAG, the surface is unknown, or only retriever ranking is in question.",
+      "tier": "surface",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "databricks:agents-deploy",
+        "databricks:review-app",
+        "databricks:unity-catalog",
+        "databricks:model-serving"
+      ],
+      "databricks_artifacts": [
+        "mlflow.genai.scorer",
+        "mlflow.genai.evaluate",
+        "mlflow.search_traces",
+        "databricks.agents.deployments",
+        "<catalog>.<schema>.ka_eval_dataset_v<n>",
+        "<catalog>.<schema>.ka_source_freshness"
+      ],
+      "next_skills": [
+        "debugging-rag-retrieval",
+        "evaluating-vector-search-quality",
+        "writing-mlflow-judges",
+        "calibrating-judges-with-human-feedback"
+      ]
+    },
+    {
+      "name": "evaluating-latency-cost",
+      "path": ".assistant/skills/evaluating-latency-cost",
+      "description": "Turns MLflow span timings and token-usage attributes into governed latency and cost metrics, registers `mlflow.genai.scorer` callables for `total_ms` and `cost_usd`, and writes the per-trace metrics Delta table release gates consume. Use when computing Champion latency p95 and cost-per-1k baselines or diagnosing a Candidate or production tail regression. Do NOT use when MLflow tracing is off, the FM endpoint price table is absent, or the regression is a quality regression.",
+      "tier": "lifecycle",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "databricks:inference-tables",
+        "databricks:unity-catalog",
+        "databricks:asset-bundles"
+      ],
+      "databricks_artifacts": [
+        "mlflow.genai.scorer",
+        "mlflow.entities.Feedback",
+        "mlflow.genai.evaluate",
+        "uc-table-fm-endpoint-pricing",
+        "uc-table-latency-cost-metrics"
+      ],
+      "next_skills": [
+        "defining-release-gates",
+        "setting-up-production-monitoring",
+        "evaluating-supervisor-agent"
+      ]
+    },
+    {
+      "name": "evaluating-supervisor-agent",
+      "path": ".assistant/skills/evaluating-supervisor-agent",
+      "description": "Evaluates a Databricks Supervisor Agent that routes to sub-agents (Knowledge Assistants, Genie, agent endpoints, MCP, UC functions); emits route, delegation, synthesis, loop, and cost `mlflow.genai.scorer` callables plus a 3-tier per-route release gate. Use when traces have `supervisor_route` spans over sub-agent spans and a route x scenario sample exists. Do NOT use when the agent is single-agent (use `evaluating-custom-agents`) or the issue is tool runtime (use `evaluating-tool-calling`).",
+      "tier": "surface",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "databricks:agents-deploy",
+        "databricks:unity-catalog",
+        "databricks:asset-bundles"
+      ],
+      "databricks_artifacts": [
+        "mlflow.genai.scorer",
+        "mlflow.entities.Feedback",
+        "mlflow.genai.evaluate",
+        "<catalog>.<schema>.supervisor_route_eval_v<n>",
+        "<catalog>.<schema>.supervisor_route_metrics"
+      ],
+      "next_skills": [
+        "evaluating-tool-calling",
+        "writing-mlflow-judges",
+        "evaluating-latency-cost",
+        "defining-release-gates"
+      ]
+    },
+    {
+      "name": "evaluating-tool-calling",
+      "path": ".assistant/skills/evaluating-tool-calling",
+      "description": "Evaluates behavioral correctness of tool calls in a Databricks agent's MLflow trace — right tool, right args, retries in budget, result used — and emits one `mlflow.genai.scorer` per failure mode against a UC eval dataset. Use when TOOL spans exist and the failure is the agent's tool choice or use. Do NOT use when the question is tool-surface governance (schemas, MCP discovery, permissions) — route to `auditing-mcp-tooling` or `auditing-uc-function-tools`.",
+      "tier": "subsystem",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "databricks:agents-deploy",
+        "databricks:unity-catalog"
+      ],
+      "databricks_artifacts": [
+        "mlflow.genai.scorer",
+        "mlflow.entities.Feedback",
+        "mlflow.search_traces",
+        "<catalog>.<schema>.tool_calling_eval_v<n>"
+      ],
+      "next_skills": [
+        "auditing-mcp-tooling",
+        "auditing-uc-function-tools",
+        "writing-mlflow-judges",
+        "evaluating-supervisor-agent"
+      ]
+    },
+    {
+      "name": "evaluating-vector-search-quality",
+      "path": ".assistant/skills/evaluating-vector-search-quality",
+      "description": "Scores a Databricks Vector Search index against a UC gold-chunk table with `mlflow.genai.scorer`s (recall@k, precision@k, MRR, nDCG@k, gold_in_top_k) via `mlflow.genai.evaluate`, sweeping query_type, score_threshold, filters, and embedding swaps. Use when the agent calls `index.similarity_search`, retrieval is the bottleneck, and gold exists or can be built. Do NOT use when no index is queried, failure is answer synthesis, or no gold labels can be sourced.",
+      "tier": "subsystem",
+      "composes_with": [
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "mlflow:tracing",
+        "databricks:vector-search",
+        "databricks:unity-catalog"
+      ],
+      "databricks_artifacts": [
+        "databricks.vector_search.client.VectorSearchClient",
+        "mlflow.genai.scorer",
+        "mlflow.genai.evaluate",
+        "mlflow.entities.Feedback",
+        "<catalog>.<schema>.retrieval_gold_v<n>"
+      ],
+      "next_skills": [
+        "debugging-rag-retrieval",
+        "synthesizing-agent-eval-data",
+        "analyzing-trace-failures"
+      ]
+    },
+    {
+      "name": "setting-up-production-monitoring",
+      "path": ".assistant/skills/setting-up-production-monitoring",
+      "description": "Provisions live monitoring for a deployed Databricks agent: Inference Table capture, sampled `mlflow.genai.evaluate` scorer job, Lakehouse Monitoring profile + drift, AI/BI dashboard, SQL alerts, failure-to-dataset loop. Use when the agent is behind a serving endpoint and calibrated scorers exist. Do NOT use when no endpoint exists, scorers are uncalibrated, or the agent runs only in offline notebooks.",
+      "tier": "lifecycle",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "mlflow:scorers",
+        "databricks:inference-tables",
+        "databricks:lakehouse-monitoring",
+        "databricks:asset-bundles",
+        "databricks:model-serving",
+        "databricks:unity-catalog"
+      ],
+      "databricks_artifacts": [
+        "serving_endpoints.update_config",
+        "auto_capture_config",
+        "lakehouse-monitor-on-inference-table",
+        "mlflow.genai.evaluate",
+        "mlflow.log_metrics",
+        "databricks-asset-bundle-job",
+        "lakeview-dashboard",
+        "databricks-sql-alert"
+      ],
+      "next_skills": [
+        "defining-release-gates",
+        "curating-traces-into-datasets",
+        "calibrating-judges-with-human-feedback"
+      ]
+    },
+    {
+      "name": "synthesizing-agent-eval-data",
+      "path": ".assistant/skills/synthesizing-agent-eval-data",
+      "description": "Generates a grounded synthetic eval Delta table for a Databricks agent surface (Knowledge Assistant, Genie, Supervisor, tool-using, Doc Intel) using a persona x scenario x difficulty x failure-target grid, Foundation Model synthesis, and UC grounding tables. Use when real traces are sparse, a failure cell is under-represented, or the agent is pre-production. Do NOT use when ≥100 representative real traces exist, when no UC grounding tables exist, or when no SME can audit rows.",
+      "tier": "lifecycle",
+      "composes_with": [
+        "mlflow:tracing",
+        "mlflow:genai-evaluate",
+        "databricks:agents-deploy",
+        "databricks:vector-search",
+        "databricks:unity-catalog",
+        "databricks:genie"
+      ],
+      "databricks_artifacts": [
+        "mlflow.deployments.get_deploy_client",
+        "<catalog>.<schema>.synthetic_eval_v<n>",
+        "<catalog>.<schema>.synth_grounding_*",
+        "databricks-vector-search-index"
+      ],
+      "next_skills": [
+        "curating-traces-into-datasets",
+        "writing-mlflow-judges",
+        "analyzing-trace-failures",
+        "calibrating-judges-with-human-feedback"
+      ]
+    },
+    {
+      "name": "writing-mlflow-judges",
+      "path": ".assistant/skills/writing-mlflow-judges",
+      "description": "Designs a binary pass/fail MLflow scorer (code-based or LLM judge) for one Databricks agent failure mode and emits a ready-to-register `mlflow.genai.scorer`. Use when a failure mode is identified from error analysis and a labeled training split exists. Do NOT use when the criterion can be checked by code alone, when the judge needs calibration first, or when error analysis has not yet named the failure mode.",
+      "tier": "lifecycle",
+      "composes_with": [
+        "mlflow:scorers",
+        "mlflow:genai-evaluate",
+        "mlflow:tracing",
+        "databricks:agents-deploy"
+      ],
+      "databricks_artifacts": [
+        "mlflow.genai.scorer",
+        "mlflow.entities.Feedback",
+        "mlflow.genai.evaluate"
+      ],
+      "next_skills": [
+        "calibrating-judges-with-human-feedback",
+        "synthesizing-agent-eval-data",
+        "defining-release-gates"
+      ]
+    }
+  ]
+}

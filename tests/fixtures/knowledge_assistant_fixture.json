@@ -1,0 +1,21 @@
+{
+  "agent_type": "knowledge_assistant",
+  "corpus": "enterprise_policy_documents",
+  "available_evidence": [
+    "retrieved_chunks",
+    "final_answers",
+    "user_feedback"
+  ],
+  "known_failures": [
+    "citation_mismatch",
+    "stale_policy",
+    "missing_abstention"
+  ],
+  "expected_eval_dimensions": [
+    "retrieval_sufficiency",
+    "groundedness",
+    "citation_quality",
+    "freshness",
+    "abstention"
+  ]
+}

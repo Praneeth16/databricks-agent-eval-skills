@@ -1,0 +1,36 @@
+- id: supervisor_wrong_tool
+  prompt: "My Databricks Supervisor Agent is expensive and keeps calling the wrong tools."
+  expected_skills:
+    - databricks-eval-audit
+    - evaluating-supervisor-agent
+    - evaluating-tool-calling
+    - evaluating-latency-cost
+
+- id: knowledge_assistant_bad_citations
+  prompt: "Our Knowledge Assistant has citations, but users say the citations do not support the answer."
+  expected_skills:
+    - databricks-eval-audit
+    - evaluating-knowledge-assistant
+    - debugging-rag-retrieval
+    - writing-mlflow-judges
+
+- id: genie_wrong_metric
+  prompt: "Genie is giving the wrong revenue number for regional sales questions."
+  expected_skills:
+    - databricks-eval-audit
+    - evaluating-genie-spaces
+    - defining-release-gates
+
+- id: document_extraction_failures
+  prompt: "The document intelligence pipeline is extracting invoice fields incorrectly."
+  expected_skills:
+    - databricks-eval-audit
+    - evaluating-document-intelligence
+    - curating-traces-into-datasets
+
+- id: release_gate
+  prompt: "We changed the model and retriever. What must pass before production release?"
+  expected_skills:
+    - databricks-eval-audit
+    - evaluating-vector-search-quality
+    - defining-release-gates
